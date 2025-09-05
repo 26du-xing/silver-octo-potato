@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>翻牌配对游戏 - 8x8网格</title>
+    <style>
+        /* 样式保持不变 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        html {
+            overflow-y: scroll; /* 始终预留滚动条空间，防止布局跳动 */
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: #fff;
+            overflow-x: hidden; /* 防止水平方向滚动 */
+        }
+        
+        .container {
+            max-width: 1500px;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            text-align: center;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        
+        h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            color: #fdbb2d;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .description {
+            font-size: 1.2rem;
+            margin-bottom: 25px;
+            color: #f8f9fa;
+        }
+        
+        .game-info {
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 15px 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .info-item {
+            margin: 5px 15px;
+            font-size: 1.2rem;
+        }
+        
+        .info-item span {
+            font-weight: bold;
+            color: #fdbb2d;
+        }
+        
+        .game-board-container {
+            width: 100%;
+            overflow: hidden; /* 隐藏内部溢出 */
+            margin-bottom: 25px;
+            min-height: 1040px; /* 固定最小高度，防止布局变化 */
+        }
+        
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 8px;
+            margin: 0 auto;
+            width: max-content;
+            max-width: 100%;
+        }
+        
+        .card {
+            width: 100px;
+            height: 120px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+        
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .card-front {
+            background-color: #f8f8f8;
+            transform: rotateY(180deg);
+            overflow: hidden;
+        }
+        
+        .card-front img {
+            max-width: 60%;
+            max-height: 60%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+        
+        .card-back {
+            background-color: #2c3e50;
+            background-image: 
+                linear-gradient(45deg, rgba(255, 255, 255, 0.1) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.1) 75%, rgba(255, 255, 255, 0.1)),
+                linear-gradient(-45deg, rgba(255, 255, 255, 0.1) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.1) 75%, rgba(255, 255, 255, 0.1));
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px;
+            border: 3px solid #f8f8f8;
+            box-sizing: border-box;
+        }
+        
+        .card-back::after {
+            content: "";
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: url('https://gd-hbimg.huaban.com/6c6e401c36f8e588e7b5304ffe0c5012fff3053922fd-GX1irj_fw240webp') no-repeat center center;
+            background-size: 60% 60%;
+            z-index: 1;
+        }
+        
+        .card.matched .card-front {
+            background: linear-gradient(45deg, #00b09b, #96c93d);
+            box-shadow: 0 0 15px rgba(150, 201, 61, 0.8);
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 14px 28px;
+            background: linear-gradient(45deg, #1a2a6c, #b21f1f);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        button:hover {
+            background: linear-gradient(45deg, #b21f1f, #1a2a6c);
+            transform: translateY(-3px);
+            box-shadow: 0 6px 10px rgba(0,0,0,0.4);
+        }
+        
+        .win-message {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        
+        .win-content {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f);
+            padding: 50px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 90%;
+            box-shadow: 0 0 30px rgba(253, 187, 45, 0.5);
+        }
+        
+        .win-content h2 {
+            margin-bottom: 20px;
+            color: #fdbb2d;
+            font-size: 2.5rem;
+        }
+        
+        .win-content p {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+        }
+
+        .config-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        
+        .config-content {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 90%;
+            width: 500px;
+            box-shadow: 0 0 30px rgba(253, 187, 45, 0.5);
+        }
+        
+        .config-content h2 {
+            margin-bottom: 20px;
+            color: #fdbb2d;
+        }
+        
+        .config-content textarea {
+            width: 100%;
+            height: 150px;
+            margin: 15px 0;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.9);
+            font-family: monospace;
+            resize: none;
+        }
+        
+        .config-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .confirm-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        
+        .confirm-content {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 90%;
+            width: 500px;
+            box-shadow: 0 0 30px rgba(253, 187, 45, 0.5);
+        }
+        
+        .confirm-content h2 {
+            margin-bottom: 20px;
+            color: #fdbb2d;
+        }
+        
+        .confirm-content p {
+            margin-bottom: 25px;
+            font-size: 1.2rem;
+            line-height: 1.5;
+        }
+        
+        .confirm-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+        
+        @media (max-width: 1400px) {
+            .card {
+                width: 90px;
+                height: 110px;
+            }
+            .game-board-container {
+                min-height: 940px; /* 调整最小高度 */
+            }
+        }
+        
+        @media (max-width: 1200px) {
+            .card {
+                width: 80px;
+                height: 100px;
+            }
+            .game-board-container {
+                min-height: 856px; /* 调整最小高度 */
+            }
+        }
+        
+        @media (max-width: 1000px) {
+            .card {
+                width: 70px;
+                height: 90px;
+            }
+            .game-board-container {
+                min-height: 772px; /* 调整最小高度 */
+            }
+        }
+        
+        @media (max-width: 900px) {
+            .card {
+                width: 60px;
+                height: 80px;
+            }
+            
+            .game-board {
+                gap: 6px;
+            }
+            .game-board-container {
+                min-height: 688px; /* 调整最小高度 */
+            }
+        }
+        
+        @media (max-width: 800px) {
+            .card {
+                width: 55px;
+                height: 75px;
+            }
+            
+            .game-board {
+                gap: 5px;
+            }
+            .game-board-container {
+                min-height: 640px; /* 调整最小高度 */
+            }
+        }
+        
+        @media (max-width: 700px) {
+            .card {
+                width: 50px;
+                height: 70px;
+            }
+            .game-board-container {
+                min-height: 600px; /* 调整最小高度 */
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .card {
+                width: 45px;
+                height: 65px;
+            }
+            
+            h1 {
+                font-size: 2.2rem;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            button {
+                width: 200px;
+            }
+            
+            .card-front img {
+                max-width: 50%;
+                max-height: 50%;
+            }
+            
+            .card-back::after {
+                background-size: 50% 50%;
+            }
+
+            .config-content {
+                padding: 20px;
+            }
+            
+            .config-buttons {
+                flex-direction: column;
+            }
+            
+            .confirm-content {
+                padding: 20px;
+            }
+            
+            .confirm-buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .confirm-buttons button {
+                width: 200px;
+            }
+            .game-board-container {
+                min-height: 560px; /* 调整最小高度 */
+            }
+        }
+        
+        @media (max-width: 500px) {
+            .card {
+                width: 40px;
+                height: 55px;
+            }
+            
+            .game-board {
+                gap: 4px;
+            }
+            .game-board-container {
+                min-height: 472px; /* 调整最小高度 */
+            }
+        }
+        
+        @media (max-width: 400px) {
+            .card {
+                width: 35px;
+                height: 50px;
+            }
+            
+            .game-board {
+                gap: 3px;
+            }
+            .game-board-container {
+                min-height: 424px; /* 调整最小高度 */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>扶摇直上电竞(翻翻乐变态版)</h1>
+            <p class="description">游戏说明：</p>
+1.每次翻开两张牌，如果两张牌相同则保持翻开状态，如果不同则自动翻回背面，翻开所有牌即可结单；</p>
+2.小红翻一次，大红翻两次，大大红翻三次，（100万以上算大红，200万以上算大大红，100W以上房卡也算红）</p>
+3.禁止刷新或者关闭，如需保存请点击导出配置，下次导入配置可以继续进行。
+        </header>
+        
+        <div class="game-info">
+            <div class="info-item">移动次数: <span id="moves">0</span></div>
+            <div class="info-item">匹配对数: <span id="matches">0</span>/32</div>
+        </div>
+        
+        <div class="game-board-container">
+            <div class="game-board" id="gameBoard">
+                <!-- 卡片将由JavaScript动态生成 -->
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="newGameButton">新游戏</button>
+            <button id="exportButton">导出配置</button>
+            <button id="importButton">导入配置</button>
+        </div>
+    </div>
+    
+    <div class="win-message" id="winMessage">
+        <div class="win-content">
+            <h2>恭喜你赢了！</h2>
+            <p>你用了 <span id="finalMoves">0</span> 步完成了游戏</p>
+            <button id="playAgainButton">再玩一次</button>
+        </div>
+    </div>
+
+    <!-- 配置模态框 -->
+    <div class="config-modal" id="configModal">
+        <div class="config-content">
+            <h2 id="configModalTitle">导出游戏配置</h2>
+            <textarea id="configData" placeholder="配置数据将显示在这里..." readonly></textarea>
+            <div class="config-buttons">
+                <button id="copyConfigButton">复制配置</button>
+                <button id="closeConfigButton">关闭</button>
+                <button id="pasteConfigButton" style="display:none;">导入配置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新游戏确认模态框 -->
+    <div class="confirm-modal" id="confirmModal">
+        <div class="confirm-content">
+            <h2>开始新游戏？</h2>
+            <p>确定要开始新游戏吗？当前翻牌位置将不再记录，请确保已保存配置！</p>
+            <div class="confirm-buttons">
+                <button id="confirmNewGameButton">确定</button>
+                <button id="cancelNewGameButton">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 游戏状态
+            const gameState = {
+                moves: 0,
+                matches: 0,
+                flippedCards: [],
+                lockBoard: false,
+                totalPairs: 32,
+                cardOrder: []
+            };
+            
+            // 图片数组 - 原始15张 + 17张占位图片
+            const imagePairs = [
+                'https://gd-hbimg.huaban.com/589c414ba01e17942d6830938c2cbdb6a1c8d3481210-ISIUcn_fw1200webp',
+                //医疗机器人
+                'https://gd-hbimg.huaban.com/c2954771d523901240e6c833653fbc93861c042f25ac-8RBaE9_fw240webp',
+                //云存储阵列
+                'https://gd-hbimg.huaban.com/e875cd25a860829a0183e962bbe048acc8e88c24b46-PpOhRP_fw1200webp',
+                //主战坦克模型
+                'https://gd-hbimg.huaban.com/373083fc1afb53f5a88f2bb929ad7d22e6bbf7e8ae8-jpskhY_fw1200webp',
+                //装甲车电池
+                'https://gd-hbimg.huaban.com/6bde90912be9ce024b63102d07c134fdf88d75381577-R45bC2_fw1200webp',
+                //自动体外除颤器
+                'https://gd-hbimg.huaban.com/755976dd283553de9bca3ac8b7e5cd6a57305bf1222a-Mgme9J_fw658webp',
+                //纵横
+                'https://gd-hbimg.huaban.com/4be371d604bfbd8524e3a62ba55c35f1f01aef3df48-U0k2Ks_fw658webp',
+                //钻石鱼子酱
+                'https://gd-hbimg.huaban.com/671dead753456c17424c10cd2ea62988c6c476972ff8-jvUviN_fw658webp',
+                //ECMO
+                'https://gd-hbimg.huaban.com/323eabd604af8cec6a75741592104b4538005704f09-PNjhbV_fw658webp',
+                //GTI卫星锅
+                'https://gd-hbimg.huaban.com/07639b4c597e07f2109e2f65e6e0413f5f155ddf87d-IGNCn7_fw658webp',
+                //香槟
+                'https://gd-hbimg.huaban.com/692d38166200d15e8617a6c6c873371d9739ae96161d-wueTZE_fw658webp',
+                //笔记本电脑
+                'https://gd-hbimg.huaban.com/19f9454aaed0b03587bf973f45a9e3d3ae3c655ed39-i08LcK_fw658webp',
+                //便携军用雷达
+                'https://gd-hbimg.huaban.com/d0c7edbfa5230209d3a26ce43d3c0ddde3b366bb1f9d-io3vPz_fw658webp',
+                //步战车模型
+                'https://gd-hbimg.huaban.com/42382188af4a8300fd6035b48a9dfc1b33a0acab1307-4tabKs_fw658webp',
+                //刀片服务器
+                'https://gd-hbimg.huaban.com/b94aabc8d4a582664553e746460ac6aa1cb981c729b4-fvwAYK_fw658webp',
+                //动力电池组
+                'https://gd-hbimg.huaban.com/657119a614540c8a0b606665b2e5a9d258e148e524c4-0ettJB_fw658webp',
+                //飞行记录仪
+                'https://gd-hbimg.huaban.com/1fcb0f468ea4ef60a4407ad34ae3b5cc1e1b52ef1a05-PtzWuh_fw658webp',
+                //非洲之心
+                'https://gd-hbimg.huaban.com/f55938861425903f62e6cc8b6c057e759674911f1d00-4pIexP_fw658webp',
+                //浮力补偿设备
+                'https://gd-hbimg.huaban.com/f023b5dda6664bd3331abf1039bf1103b7972a2d1807-dAFnw4_fw658webp',
+                //复苏呼吸机
+                'https://gd-hbimg.huaban.com/582a02e489194c9ee95a39bcd7fd25b27b8a1b1fda5-0yyEx6_fw658webp',
+                //高级咖啡豆
+                'https://gd-hbimg.huaban.com/9f446b20ada1d14dfb8605044cbf944bb40c831a2073-KnJgPE_fw658webp',
+                //高速磁盘阵列
+                'https://gd-hbimg.huaban.com/b356593a93a52b5018179bd2fec9e74bf13a22a41086-TR4kua_fw658webp',
+                //海洋之泪
+                'https://gd-hbimg.huaban.com/fe9660b32650550f1fd273f09b91ae0977b5230b29cc-wLn6ai_fw658webp',
+                //呼吸机
+                'https://gd-hbimg.huaban.com/ecfe13f27b514bd06cf87a8dfb66cb6812549bdb11a4-YMpif9_fw658webp',
+                //滑膛枪
+                'https://gd-hbimg.huaban.com/6f0b48bf6b9701db11f582f1399db644bcf8b61dec5-Oh7CmX_fw658webp',
+                //黄金瞪羚
+                'https://gd-hbimg.huaban.com/534a6a659aa2fb60d917f8cd481b3bd50340f053dff-za0vC5_fw658webp',
+                //火箭燃料
+                'https://gd-hbimg.huaban.com/0e7f22adee8f79699581555d03c224f7fd923ff312d3-KvwqHA_fw658webp',
+                //绝密服务器
+                'https://gd-hbimg.huaban.com/6077107681797723262b41841a6b5675621a58411730-G5H0iz_fw658webp',
+                //军用电台
+                'https://gd-hbimg.huaban.com/4cfd7c3064260ff81eef543d4893aa5b57136160c6d-ygkmwV_fw658webp',
+                //军用炮弹
+                'https://gd-hbimg.huaban.com/4dd8346c936a785361790d4a53f7e123425b6510fab-yjz7ph_fw658webp',
+                //军用无人机
+                'https://gd-hbimg.huaban.com/095c26eae7128e9b88b7c182afdf992b4d6db4531343-mGsre2_fw658webp',
+                //半身像
+                'https://gd-hbimg.huaban.com/1a58274ce8167e3910b26199f65a646f1173510516ff-V4k7dd_fw658webp'
+                //天圆地方
+            ];
+            
+            const gameBoard = document.getElementById('gameBoard');
+            const movesElement = document.getElementById('moves');
+            const matchesElement = document.getElementById('matches');
+            const newGameButton = document.getElementById('newGameButton');
+            const exportButton = document.getElementById('exportButton');
+            const importButton = document.getElementById('importButton');
+            const winMessage = document.getElementById('winMessage');
+            const finalMovesElement = document.getElementById('finalMoves');
+            const playAgainButton = document.getElementById('playAgainButton');
+            
+            // 配置模态框元素
+            const configModal = document.getElementById('configModal');
+            const configModalTitle = document.getElementById('configModalTitle');
+            const configData = document.getElementById('configData');
+            const copyConfigButton = document.getElementById('copyConfigButton');
+            const closeConfigButton = document.getElementById('closeConfigButton');
+            const pasteConfigButton = document.getElementById('pasteConfigButton');
+            
+            // 新游戏确认模态框元素
+            const confirmModal = document.getElementById('confirmModal');
+            const confirmNewGameButton = document.getElementById('confirmNewGameButton');
+            const cancelNewGameButton = document.getElementById('cancelNewGameButton');
+            
+            // 初始化游戏
+            function initGame() {
+                gameBoard.innerHTML = '';
+                gameState.moves = 0;
+                gameState.matches = 0;
+                gameState.flippedCards = [];
+                gameState.lockBoard = false;
+                gameState.cardOrder = [];
+                
+                movesElement.textContent = '0';
+                matchesElement.textContent = '0';
+                
+                // 创建卡片数组（每张图片两次）
+                const cardImages = [...imagePairs, ...imagePairs];
+                
+                // 随机排序卡片
+                shuffleArray(cardImages);
+                
+                // 存储卡片顺序到游戏状态
+                gameState.cardOrder = cardImages.map(img => imagePairs.indexOf(img));
+                
+                // 创建卡片元素
+                cardImages.forEach((image, index) => {
+                    const card = createCardElement(image, index);
+                    gameBoard.appendChild(card);
+                });
+                
+                // 隐藏确认模态框
+                confirmModal.style.display = 'none';
+            }
+            
+            // 创建卡片元素
+            function createCardElement(image, index) {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.dataset.index = index;
+                
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front">
+                            <img src="${image}" alt="Card image">
+                        </div>
+                        <div class="card-back"></div>
+                    </div>
+                `;
+                
+                card.addEventListener('click', flipCard);
+                return card;
+            }
+            
+            // 从配置初始化游戏
+            function initGameFromConfig(config) {
+                gameBoard.innerHTML = '';
+                gameState.moves = parseInt(config.moves) || 0;
+                gameState.matches = parseInt(config.matches) || 0;
+                gameState.flippedCards = [];
+                gameState.lockBoard = false;
+                gameState.cardOrder = Array.isArray(config.cardOrder) ? config.cardOrder : [];
+                
+                movesElement.textContent = gameState.moves;
+                matchesElement.textContent = gameState.matches;
+                
+                // 创建卡片元素
+                gameState.cardOrder.forEach((imgIndex, index) => {
+                    const image = imagePairs[imgIndex];
+                    const card = createCardElement(image, index);
+                    
+                    // 恢复已匹配的卡片状态
+                    if (Array.isArray(config.matchedCards) && config.matchedCards.includes(index)) {
+                        card.classList.add('matched', 'flipped');
+                    }
+                    
+                    gameBoard.appendChild(card);
+                });
+            }
+            
+            // 随机排序数组
+            function shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+            
+            // 翻转卡片
+            function flipCard() {
+                if (gameState.lockBoard) return;
+                if (this.classList.contains('flipped')) return;
+                if (gameState.flippedCards.length === 2) return;
+                
+                this.classList.add('flipped');
+                gameState.flippedCards.push(this);
+                
+                if (gameState.flippedCards.length === 2) {
+                    gameState.moves++;
+                    movesElement.textContent = gameState.moves;
+                    
+                    checkForMatch();
+                }
+            }
+            
+            // 检查是否匹配
+            function checkForMatch() {
+                gameState.lockBoard = true;
+                
+                const [card1, card2] = gameState.flippedCards;
+                const img1 = card1.querySelector('img').src;
+                const img2 = card2.querySelector('img').src;
+                
+                if (img1 === img2) {
+                    // 匹配成功
+                    card1.classList.add('matched');
+                    card2.classList.add('matched');
+                    
+                    gameState.matches++;
+                    matchesElement.textContent = gameState.matches;
+                    
+                    gameState.flippedCards = [];
+                    gameState.lockBoard = false;
+                    
+                    // 检查游戏是否结束
+                    if (gameState.matches === gameState.totalPairs) {
+                        setTimeout(showWinMessage, 500);
+                    }
+                } else {
+                    // 不匹配，翻回
+                    setTimeout(() => {
+                        card1.classList.remove('flipped');
+                        card2.classList.remove('flipped');
+                        
+                        gameState.flippedCards = [];
+                        gameState.lockBoard = false;
+                    }, 1000);
+                }
+            }
+            
+            // 显示获胜消息
+            function showWinMessage() {
+                finalMovesElement.textContent = gameState.moves;
+                winMessage.style.display = 'flex';
+            }
+            
+            // 导出游戏配置
+            function exportGameConfig() {
+                const cards = gameBoard.querySelectorAll('.card');
+                const matchedCards = [];
+                
+                // 获取已匹配卡片的索引
+                cards.forEach((card, index) => {
+                    if (card.classList.contains('matched')) {
+                        matchedCards.push(index);
+                    }
+                });
+                
+                // 创建配置对象
+                const config = {
+                    moves: gameState.moves,
+                    matches: gameState.matches,
+                    cardOrder: gameState.cardOrder,
+                    matchedCards: matchedCards
+                };
+                
+                // 将配置对象转换为JSON字符串
+                const configString = JSON.stringify(config);
+                
+                // 显示在模态框中
+                configModalTitle.textContent = '导出游戏配置';
+                configData.value = configString;
+                configData.readOnly = true;
+                copyConfigButton.style.display = 'block';
+                pasteConfigButton.style.display = 'none';
+                
+                // 显示模态框
+                configModal.style.display = 'flex';
+            }
+            
+            // 导入游戏配置
+            function importGameConfig() {
+                configModalTitle.textContent = '导入游戏配置';
+                configData.value = '';
+                configData.readOnly = false;
+                configData.placeholder = '请粘贴您的游戏配置字符串...';
+                copyConfigButton.style.display = 'none';
+                pasteConfigButton.style.display = 'block';
+                
+                // 显示模态框
+                configModal.style.display = 'flex';
+                
+                // 聚焦到文本区域
+                setTimeout(() => {
+                    configData.focus();
+                }, 100);
+            }
+            
+            // 处理导入的配置
+            function processImportedConfig() {
+                try {
+                    const configString = configData.value.trim();
+                    if (!configString) {
+                        alert('请输入有效的配置字符串');
+                        return;
+                    }
+                    
+                    const config = JSON.parse(configString);
+                    
+                    // 验证配置对象
+                    if (!config || typeof config !== 'object') {
+                        throw new Error('无效的配置格式');
+                    }
+                    
+                    if (!Array.isArray(config.cardOrder) || config.cardOrder.length !== 64) {
+                        throw new Error('配置中的卡片数量不正确，应为64张卡片');
+                    }
+                    
+                    // 验证卡片索引是否有效
+                    for (let i = 0; i < config.cardOrder.length; i++) {
+                        const index = config.cardOrder[i];
+                        if (typeof index !== 'number' || index < 0 || index >= imagePairs.length) {
+                            throw new Error(`卡片索引无效: ${index} (位置 ${i})`);
+                        }
+                    }
+                    
+                    // 初始化游戏
+                    initGameFromConfig(config);
+                    
+                    // 关闭模态框
+                    configModal.style.display = 'none';
+                    
+                    alert('游戏配置已成功导入！');
+                } catch (error) {
+                    alert('导入配置时出错: ' + error.message);
+                    console.error('配置导入错误:', error);
+                }
+            }
+            
+            // 复制配置到剪贴板
+            function copyConfigToClipboard() {
+                configData.select();
+                document.execCommand('copy');
+                
+                // 显示提示
+                const originalText = copyConfigButton.textContent;
+                copyConfigButton.textContent = '已复制!';
+                
+                setTimeout(() => {
+                    copyConfigButton.textContent = originalText;
+                }, 2000);
+            }
+            
+            // 显示新游戏确认对话框
+            function showNewGameConfirm() {
+                confirmModal.style.display = 'flex';
+            }
+            
+            // 事件监听
+            newGameButton.addEventListener('click', showNewGameConfirm);
+            confirmNewGameButton.addEventListener('click', initGame);
+            cancelNewGameButton.addEventListener('click', () => {
+                confirmModal.style.display = 'none';
+            });
+            
+            exportButton.addEventListener('click', exportGameConfig);
+            importButton.addEventListener('click', importGameConfig);
+            copyConfigButton.addEventListener('click', copyConfigToClipboard);
+            closeConfigButton.addEventListener('click', () => {
+                configModal.style.display = 'none';
+            });
+            pasteConfigButton.addEventListener('click', processImportedConfig);
+            
+            playAgainButton.addEventListener('click', () => {
+                winMessage.style.display = 'none';
+                initGame();
+            });
+            
+            // 开始游戏
+            initGame();
+        });
+    </script>
+</body>
+</html>
